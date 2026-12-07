@@ -291,6 +291,9 @@ export const BerthMapSvg: React.FC<BerthMapSvgProps> = ({
     const quay = quays[v.quayId];
     if (!quay) return null;
 
+    const lenPx = Math.hypot(quay.end.x - quay.start.x, quay.end.y - quay.start.y);
+    const pxPerMeter = lenPx / (quay.lengthMeters || 1);
+
     const minM = Math.min(v.bowMeter, v.sternMeter);
     const maxM = Math.max(v.bowMeter, v.sternMeter);
     const midM = (minM + maxM) / 2;
@@ -298,7 +301,8 @@ export const BerthMapSvg: React.FC<BerthMapSvgProps> = ({
     const pMin = meterToPoint(quay, minM, 44);
     const pMax = meterToPoint(quay, maxM, 44);
     const hullLen = Math.max(30, Math.hypot(pMax.x - pMin.x, pMax.y - pMin.y));
-    const hullW = 42;
+    const hullW = v.beam ? Math.max(24, Math.min(72, v.beam * pxPerMeter * 1.15)) : 42;
+    const hullCenterOffset = 14 + hullW / 2;
 
     const angle = quayAngleDeg(quay);
     const bowAtMax = v.bowMeter >= v.sternMeter;
@@ -311,20 +315,80 @@ export const BerthMapSvg: React.FC<BerthMapSvgProps> = ({
       ? `${-halfL},${-halfW} ${halfL - tipSize},${-halfW} ${halfL},0 ${halfL - tipSize},${halfW} ${-halfL},${halfW}`
       : `${halfL},${-halfW} ${-halfL + tipSize},${-halfW} ${-halfL},0 ${-halfL + tipSize},${halfW} ${halfL},${halfW}`;
 
-    const center = meterToPoint(quay, midM, 44);
+    // Captain's bridge position along hull
+    const bridgeRatioFromStern =
+      v.bridgeFromSternMeters !== undefined
+        ? Math.max(0.06, Math.min(0.9, v.bridgeFromSternMeters / (v.loa || 1)))
+        : v.bridgeFromBowMeters !== undefined
+        ? Math.max(0.06, Math.min(0.9, 1 - v.bridgeFromBowMeters / (v.loa || 1)))
+        : 0.12;
+    const bridgeX = bowAtMax
+      ? -halfL + bridgeRatioFromStern * hullLen
+      : halfL - bridgeRatioFromStern * hullLen;
+
+    const center = meterToPoint(quay, midM, hullCenterOffset);
     const isSelected = selectedVesselId === v.id;
     const isOverlap = overlappingIds.has(v.id);
     const textAngle = angle > 90 || angle < -90 ? 180 : 0;
 
-    const bowPt = meterToPoint(quay, v.bowMeter, 20);
-    const sternPt = meterToPoint(quay, v.sternMeter, 20);
+    const quayBollards = generateQuayBollards(quay);
+    const bowBollard = v.bowBollardId || getNearestBollard(quay, v.bowMeter);
+    const sternBollard = v.sternBollardId || getNearestBollard(quay, v.sternMeter);
+    const bowBollardObj = quayBollards.find((b) => b.id === bowBollard);
+    const sternBollardObj = quayBollards.find((b) => b.id === sternBollard);
+
+    const bowPt = meterToPoint(quay, v.bowMeter, 18);
+    const sternPt = meterToPoint(quay, v.sternMeter, 18);
+    const bowRopeBollardPt = bowBollardObj
+      ? meterToPoint(quay, bowBollardObj.meter, -7)
+      : meterToPoint(quay, v.bowMeter, -7);
+    const sternRopeBollardPt = sternBollardObj
+      ? meterToPoint(quay, sternBollardObj.meter, -7)
+      : meterToPoint(quay, v.sternMeter, -7);
+
     const bowCallout = meterToPoint(quay, v.bowMeter, -118);
     const sternCallout = meterToPoint(quay, v.sternMeter, -118);
-    const bowBollard = getNearestBollard(quay, v.bowMeter);
-    const sternBollard = getNearestBollard(quay, v.sternMeter);
 
     return (
       <g key={v.id}>
+        {/* Bow & Stern Mooring Ropes to Bollards */}
+        <g>
+          <line
+            x1={bowPt.x}
+            y1={bowPt.y}
+            x2={bowRopeBollardPt.x}
+            y2={bowRopeBollardPt.y}
+            stroke="#b45309"
+            strokeWidth={1.8}
+            strokeDasharray="4 2"
+          />
+          <circle
+            cx={bowRopeBollardPt.x}
+            cy={bowRopeBollardPt.y}
+            r={6.2}
+            fill="none"
+            stroke="#d97706"
+            strokeWidth={1.4}
+          />
+          <line
+            x1={sternPt.x}
+            y1={sternPt.y}
+            x2={sternRopeBollardPt.x}
+            y2={sternRopeBollardPt.y}
+            stroke="#b45309"
+            strokeWidth={1.8}
+            strokeDasharray="4 2"
+          />
+          <circle
+            cx={sternRopeBollardPt.x}
+            cy={sternRopeBollardPt.y}
+            r={6.2}
+            fill="none"
+            stroke="#d97706"
+            strokeWidth={1.4}
+          />
+        </g>
+
         {/* Ship Hull */}
         <g
           transform={`translate(${center.x}, ${center.y}) rotate(${angle})`}
@@ -350,7 +414,7 @@ export const BerthMapSvg: React.FC<BerthMapSvgProps> = ({
             stroke={isSelected ? '#facc15' : isOverlap ? '#991b1b' : '#1e3a8a'}
             strokeWidth={isSelected ? 3.5 : 1.6}
           />
-          {/* Inner deck outline & bridge superstructure icon */}
+          {/* Inner deck outline */}
           <rect
             x={bowAtMax ? -halfL + 8 : -halfL + tipSize + 6}
             y={-halfW + 5}
@@ -362,18 +426,30 @@ export const BerthMapSvg: React.FC<BerthMapSvgProps> = ({
             strokeOpacity={0.35}
             strokeWidth={1}
           />
-          <rect
-            x={bowAtMax ? -halfL + 10 : halfL - 22}
-            y={-halfW + 7}
-            width={12}
-            height={hullW - 14}
-            rx={1.5}
-            fill="#ffffff"
-            fillOpacity={0.28}
-            stroke="#ffffff"
-            strokeOpacity={0.55}
-            strokeWidth={0.8}
-          />
+          {/* Captain's Bridge superstructure positioned by Bow/Stern distance */}
+          <g transform={`translate(${bridgeX}, 0)`}>
+            <rect
+              x={-6}
+              y={-halfW + 4}
+              width={12}
+              height={hullW - 8}
+              rx={2}
+              fill="#ffffff"
+              fillOpacity={0.88}
+              stroke="#1e293b"
+              strokeWidth={1}
+            />
+            <rect
+              x={-2.5}
+              y={-halfW + 1}
+              width={5}
+              height={hullW - 2}
+              rx={1}
+              fill="#e2e8f0"
+              stroke="#334155"
+              strokeWidth={0.7}
+            />
+          </g>
           {isSelected && (
             <polygon
               data-no-export="true"
@@ -535,13 +611,24 @@ export const BerthMapSvg: React.FC<BerthMapSvgProps> = ({
     const quay = quays[qc.quayId];
     if (!quay) return null;
 
+    const lenPx = Math.hypot(quay.end.x - quay.start.x, quay.end.y - quay.start.y);
+    const pxPerMeter = lenPx / (quay.lengthMeters || 1);
+    const gantryW = Math.max(18, (qc.widthMeters ?? 28) * pxPerMeter);
+
     const pos = meterToPoint(quay, qc.meter, 14);
     const angle = quayAngleDeg(quay);
     const isSelected = selectedCraneId === qc.id;
     const calloutPt = meterToPoint(quay, qc.meter, -155);
 
+    const hasExplicitBuffer =
+      qc.leftBufferMeter !== undefined || qc.rightBufferMeter !== undefined;
+    const shouldShowCallout =
+      showCallouts && (qc.showCallout ?? hasExplicitBuffer);
+
     const bufferLabel =
-      qc.leftBufferMeter !== undefined
+      qc.leftBufferMeter !== undefined && qc.rightBufferMeter !== undefined
+        ? `L:${qc.leftBufferMeter}m | R:${qc.rightBufferMeter}m`
+        : qc.leftBufferMeter !== undefined
         ? `LEFT BUF: ${qc.leftBufferMeter}m`
         : qc.rightBufferMeter !== undefined
         ? `RIGHT BUF: ${qc.rightBufferMeter}m`
@@ -566,29 +653,48 @@ export const BerthMapSvg: React.FC<BerthMapSvgProps> = ({
             });
           }}
         >
-          {/* Gantry legs on apron */}
+          {/* Gantry legs on apron scaled to QC widthMeters (28m / 29m) */}
           <rect
-            x={-11}
+            x={-gantryW / 2}
             y={-22}
-            width={22}
+            width={gantryW}
             height={18}
             fill={qc.color}
             stroke={isSelected ? '#facc15' : '#111827'}
             strokeWidth={isSelected ? 3 : 1.2}
             rx={2}
           />
-          {/* Boom extending over water/vessel */}
-          <rect
-            x={-4}
-            y={-4}
-            width={8}
-            height={58}
-            fill={qc.color}
-            fillOpacity={0.85}
-            stroke="#111827"
-            strokeWidth={1}
-          />
-          <line x1={-10} y1={14} x2={10} y2={14} stroke="#ffffff" strokeWidth={1.5} />
+          {qc.boomUp ? (
+            /* Boom Up: retracted/raised landward boom + amber badge */
+            <g>
+              <rect
+                x={-3.5}
+                y={-38}
+                width={7}
+                height={20}
+                fill="#f59e0b"
+                stroke="#78350f"
+                strokeWidth={1}
+                rx={1.5}
+              />
+              <polygon points="-5,-38 5,-38 0,-45" fill="#f59e0b" stroke="#78350f" strokeWidth={0.8} />
+            </g>
+          ) : (
+            /* Boom Down: extended over water/vessel */
+            <g>
+              <rect
+                x={-4}
+                y={-4}
+                width={8}
+                height={58}
+                fill={qc.color}
+                fillOpacity={0.85}
+                stroke="#111827"
+                strokeWidth={1}
+              />
+              <line x1={-gantryW / 2 + 2} y1={14} x2={gantryW / 2 - 2} y2={14} stroke="#ffffff" strokeWidth={1.5} />
+            </g>
+          )}
           <text
             x={0}
             y={-13}
@@ -602,8 +708,8 @@ export const BerthMapSvg: React.FC<BerthMapSvgProps> = ({
           </text>
         </g>
 
-        {/* Crane Callout */}
-        {showCallouts && (
+        {/* Crane Callout (only shown for outer/buffered QCs or when toggled on) */}
+        {shouldShowCallout && (
           <g>
             <line
               x1={pos.x}
@@ -617,7 +723,7 @@ export const BerthMapSvg: React.FC<BerthMapSvgProps> = ({
             <ellipse
               cx={calloutPt.x}
               cy={calloutPt.y}
-              rx={52}
+              rx={56}
               ry={18}
               fill="#52525b"
               stroke={isSelected ? '#facc15' : qc.color}
@@ -631,7 +737,7 @@ export const BerthMapSvg: React.FC<BerthMapSvgProps> = ({
               fontWeight="700"
               textAnchor="middle"
             >
-              {qc.name}
+              {qc.name} {qc.boomUp ? '(BOOM UP)' : ''}
             </text>
             <text
               x={calloutPt.x}
@@ -654,18 +760,18 @@ export const BerthMapSvg: React.FC<BerthMapSvgProps> = ({
     const quay = quays[quayId];
     const gaps = computeQuayGaps(plan.vessels, quayId);
     return gaps.map((g, i) => {
-      const p1 = meterToPoint(quay, g.fromMeter, 82);
-      const p2 = meterToPoint(quay, g.toMeter, 82);
+      const p1 = meterToPoint(quay, g.fromMeter, 76);
+      const p2 = meterToPoint(quay, g.toMeter, 76);
       const midX = (p1.x + p2.x) / 2;
       const midY = (p1.y + p2.y) / 2;
       return (
         <g key={`gap-${quayId}-${i}`}>
-          <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke="#ea580c" strokeWidth={2.5} />
-          <circle cx={p1.x} cy={p1.y} r={3} fill="#ea580c" />
-          <circle cx={p2.x} cy={p2.y} r={3} fill="#ea580c" />
-          <rect x={midX - 24} y={midY - 10} width={48} height={20} rx={4} fill="#ffffff" stroke="#ea580c" strokeWidth={1.2} />
-          <text x={midX} y={midY} fill="#c2410c" fontSize={10} fontWeight="800" textAnchor="middle" dominantBaseline="central">
-            {g.gapMeters}m
+          <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke="#ea580c" strokeWidth={2.4} />
+          <circle cx={p1.x} cy={p1.y} r={3.2} fill="#ea580c" />
+          <circle cx={p2.x} cy={p2.y} r={3.2} fill="#ea580c" />
+          <rect x={midX - 30} y={midY - 10} width={60} height={20} rx={4} fill="#ffffff" stroke="#ea580c" strokeWidth={1.3} />
+          <text x={midX} y={midY} fill="#c2410c" fontSize={9.5} fontWeight="800" textAnchor="middle" dominantBaseline="central">
+            GAP: {g.gapMeters}m
           </text>
         </g>
       );

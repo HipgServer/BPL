@@ -17,6 +17,28 @@ export function loadActivePlan(): BerthPlanState {
         ...parsed.structure.quays,
         service: structuredClone(DEFAULT_TERMINAL_STATE.structure.quays.service),
       };
+    } else if (!parsed.structure.quays.service.bollardPrefix) {
+      parsed.structure.quays.service = {
+        ...parsed.structure.quays.service,
+        bollardPrefix: 'SB',
+        bollardStartNum: 1,
+        bollardEndNum: 8,
+        bollardStepMeters: 15,
+      };
+    }
+    if (Array.isArray(parsed.cranes)) {
+      const defaultWidthById: Record<string, number> = {
+        'qc-01': 28,
+        'qc-02': 28,
+        'qc-03': 29,
+        'qc-04': 29,
+        'qc-05': 29,
+        'qc-06': 29,
+      };
+      parsed.cranes = parsed.cranes.map((c) => ({
+        ...c,
+        widthMeters: c.widthMeters ?? defaultWidthById[c.id] ?? 28,
+      }));
     }
     if (!parsed.structure.berths.some((b) => b.id === 'service-berth')) {
       parsed.structure.berths = [

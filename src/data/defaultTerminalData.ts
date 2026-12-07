@@ -19,8 +19,9 @@ export const DEFAULT_TERMINAL_STATE: BerthPlanState = {
         waterNormal: { x: 1, y: 0 },
         landNormal: { x: -1, y: 0 },
         bollardStartNum: 1,
-        bollardEndNum: 10,
-        bollardStepMeters: 12,
+        bollardEndNum: 8,
+        bollardStepMeters: 15,
+        bollardPrefix: 'SB',
       },
       east: {
         id: 'east',
@@ -190,6 +191,7 @@ export const DEFAULT_TERMINAL_STATE: BerthPlanState = {
       name: 'QC #01',
       quayId: 'east',
       meter: 108,
+      widthMeters: 28,
       rightBufferMeter: 108,
       assignedVesselId: 'v-msc-patnaree',
       color: '#0f4c81',
@@ -200,6 +202,7 @@ export const DEFAULT_TERMINAL_STATE: BerthPlanState = {
       name: 'QC #02',
       quayId: 'east',
       meter: 165,
+      widthMeters: 28,
       leftBufferMeter: 165,
       assignedVesselId: 'v-msc-patnaree',
       color: '#0f4c81',
@@ -210,6 +213,7 @@ export const DEFAULT_TERMINAL_STATE: BerthPlanState = {
       name: 'QC #03',
       quayId: 'east',
       meter: 313,
+      widthMeters: 29,
       rightBufferMeter: 313,
       assignedVesselId: 'v-msc-colombo',
       color: '#dc2626',
@@ -220,6 +224,8 @@ export const DEFAULT_TERMINAL_STATE: BerthPlanState = {
       name: 'QC #04',
       quayId: 'east',
       meter: 355,
+      widthMeters: 29,
+      showCallout: false,
       assignedVesselId: 'v-msc-colombo',
       color: '#dc2626',
       active: true,
@@ -229,6 +235,8 @@ export const DEFAULT_TERMINAL_STATE: BerthPlanState = {
       name: 'QC #05',
       quayId: 'east',
       meter: 392,
+      widthMeters: 29,
+      showCallout: false,
       assignedVesselId: 'v-msc-colombo',
       color: '#dc2626',
       active: true,
@@ -238,6 +246,7 @@ export const DEFAULT_TERMINAL_STATE: BerthPlanState = {
       name: 'QC #06',
       quayId: 'east',
       meter: 427,
+      widthMeters: 29,
       leftBufferMeter: 427,
       assignedVesselId: 'v-msc-colombo',
       color: '#dc2626',
@@ -248,6 +257,7 @@ export const DEFAULT_TERMINAL_STATE: BerthPlanState = {
       name: 'QC #07',
       quayId: 'south',
       meter: 380,
+      widthMeters: 28,
       assignedVesselId: 'v-mv-empress',
       color: '#0f4c81',
       active: true,
@@ -257,6 +267,7 @@ export const DEFAULT_TERMINAL_STATE: BerthPlanState = {
       name: 'QC #08',
       quayId: 'south',
       meter: 485,
+      widthMeters: 28,
       assignedVesselId: 'v-mv-empress',
       color: '#0f4c81',
       active: true,
@@ -266,6 +277,7 @@ export const DEFAULT_TERMINAL_STATE: BerthPlanState = {
       name: 'QC #09',
       quayId: 'west',
       meter: 180,
+      widthMeters: 28,
       assignedVesselId: 'v-cape-unity',
       color: '#0f4c81',
       active: true,
@@ -276,10 +288,11 @@ export const DEFAULT_TERMINAL_STATE: BerthPlanState = {
 /** Generate bollard definitions for a quay segment */
 export function generateQuayBollards(quay: QuaySegment): BollardDefinition[] {
   const count = Math.max(1, quay.bollardEndNum - quay.bollardStartNum + 1);
+  const prefix = quay.bollardPrefix ?? 'B';
   const bollards: BollardDefinition[] = [];
   for (let i = 0; i < count; i++) {
     const num = quay.bollardStartNum + i;
-    const id = `B${String(num).padStart(2, '0')}`;
+    const id = `${prefix}${String(num).padStart(2, '0')}`;
     const ratio = count === 1 ? 0.5 : i / (count - 1);
     const meter = Math.round(ratio * quay.lengthMeters * 10) / 10;
     bollards.push({ id, quayId: quay.id, meter });

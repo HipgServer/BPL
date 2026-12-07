@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import {
   findVesselOverlaps,
+  generateQuayBollards,
   getNearestBollard,
 } from '../data/defaultTerminalData';
 import type {
@@ -400,6 +401,141 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     />
                   </div>
                   <div>
+                    <label className="block text-slate-600 font-semibold mb-1">Vessel Width / Beam (m)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min={5}
+                      placeholder="32"
+                      value={selectedVessel.beam ?? ''}
+                      onChange={(e) =>
+                        onUpdateVessel({
+                          ...selectedVessel,
+                          beam: e.target.value === '' ? undefined : Math.max(5, Number(e.target.value)),
+                        })
+                      }
+                      className="w-full px-2.5 py-1.5 rounded border border-slate-300"
+                    />
+                  </div>
+                </div>
+
+                {/* Captain's Bridge Position */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-slate-600 font-semibold mb-1">Bridge from Bow (m)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min={0}
+                      max={selectedVessel.loa}
+                      placeholder="Auto"
+                      value={selectedVessel.bridgeFromBowMeters ?? ''}
+                      onChange={(e) => {
+                        if (e.target.value === '') {
+                          onUpdateVessel({
+                            ...selectedVessel,
+                            bridgeFromBowMeters: undefined,
+                            bridgeFromSternMeters: undefined,
+                          });
+                          return;
+                        }
+                        const fromBow = Math.max(0, Math.min(selectedVessel.loa, Number(e.target.value) || 0));
+                        const fromStern = Math.round((selectedVessel.loa - fromBow) * 10) / 10;
+                        onUpdateVessel({
+                          ...selectedVessel,
+                          bridgeFromBowMeters: fromBow,
+                          bridgeFromSternMeters: fromStern,
+                        });
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded border border-slate-300"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-600 font-semibold mb-1">Bridge from Stern (m)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min={0}
+                      max={selectedVessel.loa}
+                      placeholder="Auto"
+                      value={selectedVessel.bridgeFromSternMeters ?? ''}
+                      onChange={(e) => {
+                        if (e.target.value === '') {
+                          onUpdateVessel({
+                            ...selectedVessel,
+                            bridgeFromBowMeters: undefined,
+                            bridgeFromSternMeters: undefined,
+                          });
+                          return;
+                        }
+                        const fromStern = Math.max(0, Math.min(selectedVessel.loa, Number(e.target.value) || 0));
+                        const fromBow = Math.round((selectedVessel.loa - fromStern) * 10) / 10;
+                        onUpdateVessel({
+                          ...selectedVessel,
+                          bridgeFromSternMeters: fromStern,
+                          bridgeFromBowMeters: fromBow,
+                        });
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded border border-slate-300"
+                    />
+                  </div>
+                </div>
+
+                {/* Bow & Stern Mooring Bollards */}
+                {(() => {
+                  const qBollards = generateQuayBollards(plan.structure.quays[selectedVessel.quayId]);
+                  return (
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-slate-600 font-semibold mb-1">Bow Rope Bollard</label>
+                        <select
+                          value={selectedVessel.bowBollardId ?? ''}
+                          onChange={(e) =>
+                            onUpdateVessel({
+                              ...selectedVessel,
+                              bowBollardId: e.target.value || undefined,
+                            })
+                          }
+                          className="w-full px-2 py-1.5 rounded border border-slate-300 bg-white"
+                        >
+                          <option value="">
+                            Auto ({getNearestBollard(plan.structure.quays[selectedVessel.quayId], selectedVessel.bowMeter)})
+                          </option>
+                          {qBollards.map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.id} ({b.meter}m)
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-slate-600 font-semibold mb-1">Stern Rope Bollard</label>
+                        <select
+                          value={selectedVessel.sternBollardId ?? ''}
+                          onChange={(e) =>
+                            onUpdateVessel({
+                              ...selectedVessel,
+                              sternBollardId: e.target.value || undefined,
+                            })
+                          }
+                          className="w-full px-2 py-1.5 rounded border border-slate-300 bg-white"
+                        >
+                          <option value="">
+                            Auto ({getNearestBollard(plan.structure.quays[selectedVessel.quayId], selectedVessel.sternMeter)})
+                          </option>
+                          {qBollards.map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.id} ({b.meter}m)
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
                     <label className="block text-slate-600 font-semibold mb-1">Hull Color</label>
                     <div className="flex items-center gap-2">
                       <input
@@ -480,10 +616,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                           className="w-2.5 h-2.5 rounded-sm inline-block"
                           style={{ backgroundColor: qc.color }}
                         />
-                        {qc.name} {!qc.active && '(Inactive)'}
+                        {qc.name} {!qc.active && '(Inactive)'} {qc.boomUp && '(Boom Up)'}
                       </div>
                       <div className="text-[11px] text-slate-500">
-                        {plan.structure.quays[qc.quayId]?.name}
+                        {plan.structure.quays[qc.quayId]?.name} • W: {qc.widthMeters ?? 28}m
                         {vessel ? ` → ${vessel.name}` : ''}
                       </div>
                     </div>
@@ -565,7 +701,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   </select>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block text-slate-600 font-semibold mb-1">Position (m)</label>
                     <input
@@ -578,6 +714,26 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                       className="w-full px-2 py-1.5 rounded border border-slate-300"
                     />
                   </div>
+                  <div>
+                    <label className="block text-slate-600 font-semibold mb-1">QC Width (m)</label>
+                    <input
+                      type="number"
+                      step="1"
+                      min={10}
+                      max={60}
+                      value={selectedCrane.widthMeters ?? 28}
+                      onChange={(e) =>
+                        onUpdateCrane({
+                          ...selectedCrane,
+                          widthMeters: Math.max(10, Number(e.target.value) || 28),
+                        })
+                      }
+                      className="w-full px-2 py-1.5 rounded border border-slate-300"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block text-slate-600 font-semibold mb-1">Left Buf (m)</label>
                     <input
@@ -610,8 +766,8 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-1">
-                  <label className="flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <label className="flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={selectedCrane.active}
@@ -619,15 +775,39 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                         onUpdateCrane({ ...selectedCrane, active: e.target.checked })
                       }
                     />
-                    Active on Map
+                    Active
                   </label>
-                  <div className="flex items-center gap-2">
+                  <label className="flex items-center gap-1.5 font-semibold text-amber-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(selectedCrane.boomUp)}
+                      onChange={(e) =>
+                        onUpdateCrane({ ...selectedCrane, boomUp: e.target.checked })
+                      }
+                    />
+                    Boom Up
+                  </label>
+                  <label className="flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={
+                        selectedCrane.showCallout ??
+                        (selectedCrane.leftBufferMeter !== undefined ||
+                          selectedCrane.rightBufferMeter !== undefined)
+                      }
+                      onChange={(e) =>
+                        onUpdateCrane({ ...selectedCrane, showCallout: e.target.checked })
+                      }
+                    />
+                    Callout
+                  </label>
+                  <div className="flex items-center gap-1.5">
                     <span className="text-slate-600 font-semibold">Color:</span>
                     <input
                       type="color"
                       value={selectedCrane.color}
                       onChange={(e) => onUpdateCrane({ ...selectedCrane, color: e.target.value })}
-                      className="h-7 w-10 rounded border border-slate-300 cursor-pointer"
+                      className="h-7 w-9 rounded border border-slate-300 cursor-pointer"
                     />
                   </div>
                 </div>
