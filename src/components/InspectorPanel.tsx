@@ -334,12 +334,20 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                       type="number"
                       step="0.1"
                       min={10}
-                      value={selectedVessel.loa}
+                      value={selectedVessel.loa || ''}
                       onChange={(e) => {
-                        const loa = Math.max(10, Number(e.target.value) || 0);
+                        const loa = e.target.value === '' ? 0 : Math.max(0, Number(e.target.value) || 0);
                         const dir = selectedVessel.sternMeter >= selectedVessel.bowMeter ? 1 : -1;
                         const sternMeter = Math.round((selectedVessel.bowMeter + dir * loa) * 10) / 10;
                         onUpdateVessel({ ...selectedVessel, loa, sternMeter });
+                      }}
+                      onBlur={() => {
+                        if (selectedVessel.loa < 10) {
+                          const loa = 10;
+                          const dir = selectedVessel.sternMeter >= selectedVessel.bowMeter ? 1 : -1;
+                          const sternMeter = Math.round((selectedVessel.bowMeter + dir * loa) * 10) / 10;
+                          onUpdateVessel({ ...selectedVessel, loa, sternMeter });
+                        }
                       }}
                       className="w-full px-2.5 py-1.5 rounded border border-slate-300"
                     />
@@ -411,9 +419,14 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                       onChange={(e) =>
                         onUpdateVessel({
                           ...selectedVessel,
-                          beam: e.target.value === '' ? undefined : Math.max(5, Number(e.target.value)),
+                          beam: e.target.value === '' ? undefined : Number(e.target.value),
                         })
                       }
+                      onBlur={() => {
+                        if (selectedVessel.beam !== undefined && selectedVessel.beam < 5) {
+                          onUpdateVessel({ ...selectedVessel, beam: 5 });
+                        }
+                      }}
                       className="w-full px-2.5 py-1.5 rounded border border-slate-300"
                     />
                   </div>
@@ -721,13 +734,19 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                       step="1"
                       min={10}
                       max={60}
-                      value={selectedCrane.widthMeters ?? 28}
+                      placeholder="28"
+                      value={selectedCrane.widthMeters ?? ''}
                       onChange={(e) =>
                         onUpdateCrane({
                           ...selectedCrane,
-                          widthMeters: Math.max(10, Number(e.target.value) || 28),
+                          widthMeters: e.target.value === '' ? undefined : Number(e.target.value),
                         })
                       }
+                      onBlur={() => {
+                        if (selectedCrane.widthMeters !== undefined && selectedCrane.widthMeters < 10) {
+                          onUpdateCrane({ ...selectedCrane, widthMeters: 10 });
+                        }
+                      }}
                       className="w-full px-2 py-1.5 rounded border border-slate-300"
                     />
                   </div>
